@@ -1,6 +1,6 @@
 # API
 
-All functions are named exports of `emf-converter`.
+All functions are named exports of `@binwangcn/emf-converter`.
 
 ## MetafileInput
 
@@ -67,6 +67,33 @@ device's known `GetACP()` value as `ansiCodePage` and its `GetOEMCP()` value as
 OEM values are `437`, `737`, `775`, `850`, `852`, `855`, `858`, `860`–`863`,
 `865`, `866`, `874`, `932`, `936`, `949` and `950`; other values fall back to `437`.
 The converter does not infer these values from the file bytes or browser language.
+
+## setCanvasBackend / getCanvasBackend
+
+```ts
+type CanvasBackend = 'auto' | 'node' | 'browser' | 'software';
+
+function setCanvasBackend(backend: CanvasBackend): void;
+function getCanvasBackend(): CanvasBackend;
+```
+
+Overrides the canvas backend that automatic detection would choose. The setting is process-wide (the optional Node canvas module and the capability probes are cached), so call it before starting a conversion; changing it re-resolves the backend, retrying the Node module when the new mode can use it. `getCanvasBackend()` returns the configured mode, `'auto'` by default.
+
+| Mode | Canvas used |
+| --- | --- |
+| `'auto'` | `OffscreenCanvas`, else `HTMLCanvasElement`, else `@napi-rs/canvas` in Node.js, else the built-in pure-JavaScript rasteriser. |
+| `'node'` | Only `@napi-rs/canvas`, even where `document` or `OffscreenCanvas` exists (Electron, jsdom). |
+| `'browser'` | Only `OffscreenCanvas` or `HTMLCanvasElement`. |
+| `'software'` | Only the built-in pure-JavaScript rasteriser, which cannot draw text. |
+
+```ts
+import { convertMetafileToDataUrl, setCanvasBackend } from '@binwangcn/emf-converter';
+
+setCanvasBackend('node');
+const png = await convertMetafileToDataUrl(emfBytes);
+```
+
+Forcing `'node'` or `'browser'` makes that backend a requirement: if it is unavailable, conversions that need a canvas (PNG, JPEG, WebP, RGBA, and SVG's raster mirror) return `null` after one warning, and the converter does not fall back to another backend. `'auto'` is the only mode with a fallback chain. An unknown mode throws a `TypeError`.
 
 ## convertMetafileToJpegDataUrl
 
@@ -252,10 +279,10 @@ Reads the header and records without rendering, and returns `null` for an invali
 | `description`        | `string \| null`                         | The EMF header's application and document names. |
 | `truncated`          | `boolean`                                | `true` when the record limit was hit or the stream ends in a damaged record. |
 
-## emf-converter/lite
+## @binwangcn/emf-converter/lite
 
 ```ts
-import { convertMetafileToDataUrl, convertMetafileToImageData, DEFAULT_DPI_SCALE } from 'emf-converter/lite';
+import { convertMetafileToDataUrl, convertMetafileToImageData, DEFAULT_DPI_SCALE } from '@binwangcn/emf-converter/lite';
 type LiteConvertOptions = Omit<EmfConvertOptions, 'fonts' | 'fontSmoothing'>;
 function convertMetafileToDataUrl(buffer: MetafileInput, options?: LiteConvertOptions): Promise<string | null>;
 function convertMetafileToImageData(buffer: MetafileInput, options?: LiteConvertOptions): Promise<RgbaImage | null>;
